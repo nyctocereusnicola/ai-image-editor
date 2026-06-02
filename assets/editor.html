@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Image Editor — Edit in browser. No design skills needed.</title>
+<meta name="description" content="Free browser-based image editor for non-designers. Add text, shapes, drag to position, export as PNG or layered ZIP. Works with AI-generated images from Gemini, Midjourney, DALL-E, etc. No Photoshop needed.">
+<style>
+  :root {
+    --bg:       #0d0d0d;
+    --panel:    #141414;
+    --card:     #1a1a1a;
+    --card-hover: #1f1f1f;
+    --border:   #262626;
+    --border-light: #2e2e2e;
+    --text:     #e6e6e6;
+    --text-secondary: #888;
+    --text-tertiary: #555;
+    --accent:   #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-dim: rgba(59,130,246,0.08);
+    --danger-bg: #1a1010;
+    --danger:   #ef4444;
+    --danger-hover: #dc2626;
+    --radius:   8px;
+    --radius-sm: 6px;
+    --font: 'Inter', 'SF Pro Display', 'PingFang TC', 'Noto Sans TC', -apple-system, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 320px;
+    min-width: 320px;
+    background: var(--panel);
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+
+  .sidebar-header {
+    margin-bottom: 0;
+  }
+
+  .sidebar-header h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  .sidebar-header .subtitle {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 3px;
+    letter-spacing: 0.02em;
+  }
+
+  .section {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px;
+    border: 1px solid var(--border);
+  }
+
+  .section-header {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 14px;
+  }
+
+  .section label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-bottom: 5px;
+    margin-top: 12px;
+    letter-spacing: 0.01em;
+  }
+
+  .section label:first-of-type { margin-top: 0; }
+
+  .section input[type="range"] {
+    width: 100%;
+    height: 4px;
+    accent-color: var(--accent);
+    border-radius: 2px;
+  }
+
+  .section input[type="color"] {
+    width: 100%;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--card);
+    cursor: pointer;
+    padding: 2px;
+  }
+
+  .section input[type="text"] {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .section input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+
+  .section select {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-family: var(--font);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .range-row input[type="range"] { flex: 1; }
+
+  .range-val {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    min-width: 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 9px 14px;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: var(--font);
+    letter-spacing: 0.01em;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .btn-primary:hover { background: var(--accent-hover); }
+
+  .btn-secondary {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    background: var(--card-hover);
+    border-color: var(--border-light);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover {
+    background: var(--card);
+    color: var(--text);
+    border-color: var(--border-light);
+  }
+
+  .btn-danger {
+    background: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid rgba(239,68,68,0.15);
+  }
+
+  .btn-danger:hover {
+    background: rgba(239,68,68,0.12);
+    border-color: rgba(239,68,68,0.25);
+  }
+
+  .btn-sm {
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-row .btn { flex: 1; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  /* ── Main Canvas ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 40px;
+    position: relative;
+    background:
+      radial-gradient(ellipse at center, rgba(59,130,246,0.02) 0%, transparent 70%),
+      var(--bg);
+  }
+
+  .canvas-container {
+    position: relative;
+    box-shadow:
+      0 1px 2px rgba(0,0,0,0.5),
+      0 4px 24px rgba(0,0,0,0.4),
+      0 0 0 1px var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .canvas-bg {
+    display: block;
+    max-width: 100%;
+    max-height: 68vh;
+    user-select: none;
+  }
+
+  .editable-layer {
+    position: absolute;
+    cursor: move;
+    user-select: none;
+  }
+
+  .editable-layer.selected {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .editable-layer.text-layer {
+    cursor: text;
+    user-select: text;
+  }
+
+  .editable-layer.text-layer.selected {
+    cursor: text;
+  }
+
+  /* ── Upload zone ── */
+  .upload-zone {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 64px 80px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--card);
+  }
+
+  .upload-zone:hover {
+    border-color: var(--accent);
+    background: var(--card-hover);
+  }
+
+  .upload-zone .icon {
+    font-size: 32px;
+    margin-bottom: 16px;
+    opacity: 0.3;
+  }
+
+  .upload-zone p {
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .upload-zone .hint {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 8px;
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card);
+    color: var(--text);
+    padding: 10px 24px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    z-index: 2000;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    letter-spacing: 0.01em;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+
+  .toast.show { opacity: 1; }
+
+  /* ── Size display ── */
+  .size-display {
+    position: absolute;
+    bottom: -26px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    letter-spacing: 0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Help text ── */
+  .help-text {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    line-height: 2;
+    letter-spacing: 0.01em;
+  }
+
+  .help-text .key {
+    display: inline-block;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-size: 10px;
+    color: var(--text-secondary);
+    margin: 0 2px;
+  }
+
+  /* ── Back link ── */
+  .back-link {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    text-decoration: none;
+    margin-top: 4px;
+    display: inline-block;
+    transition: color 0.15s;
+  }
+
+  .back-link:hover { color: var(--text-secondary); }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    body { flex-direction: column; }
+    .sidebar { width: 100%; min-width: 100%; max-height: 42vh; }
+    .main { padding: 24px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <h2>AI Image Editor</h2>
+    <p class="subtitle">Edit in browser. No design skills needed. / 瀏覽器內編輯，無需設計技能。</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="section">
+    <div class="section-header">Canvas / 畫布</div>
+    <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Upload Image / 上傳圖片
+    </button>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="loadImage(event)">
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn btn-ghost btn-sm" onclick="addTextLayer()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+        Text / 文字
+      </button>
+      <button class="btn btn-ghost btn-sm" onclick="addShapeLayer()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+        Shape / 形狀
+      </button>
+    </div>
+  </div>
+
+  <!-- Element Controls -->
+  <div class="section" id="elementControls" style="display:none">
+    <div class="section-header">Properties / 屬性</div>
+    <div id="textControls" style="display:none">
+      <label>Content / 內容</label>
+      <input type="text" id="textContent" oninput="updateSelectedText()">
+      <label>Size / 大小</label>
+      <div class="range-row">
+        <input type="range" id="fontSize" min="8" max="200" value="32" oninput="updateSelectedStyle(); document.getElementById('fontSizeVal').textContent=this.value+'px'">
+        <span class="range-val" id="fontSizeVal">32px</span>
+      </div>
+      <label>Font / 字體</label>
+      <select id="fontFamily" onchange="updateSelectedStyle()">
+        <option value="'Inter', 'SF Pro Display', 'PingFang TC', 'Noto Sans TC', sans-serif">Inter / PingFang TC</option>
+        <option value="'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif">PingFang TC / 繁體中文</option>
+        <option value="'Noto Serif TC', 'Georgia', serif">Serif / 襯線體</option>
+        <option value="'JetBrains Mono', 'SF Mono', monospace">Mono / 等寬體</option>
+      </select>
+      <label>Color / 顏色</label>
+      <input type="color" id="textColor" value="#ffffff" onchange="updateSelectedStyle()">
+      <label>Weight / 字重</label>
+      <select id="fontWeight" onchange="updateSelectedStyle()">
+        <option value="400">Regular</option>
+        <option value="500">Medium</option>
+        <option value="600">Semibold</option>
+        <option value="700">Bold</option>
+      </select>
+    </div>
+    <div id="shapeControls" style="display:none">
+      <label>Color / 顏色</label>
+      <input type="color" id="shapeColor" value="#3b82f6" onchange="updateSelectedStyle()">
+      <label>Opacity / 透明度</label>
+      <div class="range-row">
+        <input type="range" id="shapeOpacity" min="10" max="100" value="80" oninput="updateSelectedStyle(); document.getElementById('shapeOpacityVal').textContent=this.value+'%'">
+        <span class="range-val" id="shapeOpacityVal">80%</span>
+      </div>
+    </div>
+    <label>Order / 順序</label>
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-sm" onclick="moveLayer('up')">Bring Forward / 上移</button>
+      <button class="btn btn-ghost btn-sm" onclick="moveLayer('down')">Send Back / 下移</button>
+    </div>
+    <button class="btn btn-danger btn-sm" style="margin-top:12px" onclick="deleteSelected()">
+      Delete Layer / 刪除圖層
+    </button>
+  </div>
+
+  <!-- Export -->
+  <div class="section">
+    <div class="section-header">Export / 匯出</div>
+    <button class="btn btn-primary" onclick="exportImage()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export PNG / 匯出 PNG
+    </button>
+    <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="exportLayered()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>
+      Export Layered (ZIP) / 匯出分層壓縮檔
+    </button>
+    <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="exportProject()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Export Project (.html) / 匯出專案檔
+    </button>
+    <div class="divider" style="margin-top:10px"></div>
+    <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="resetAll()">
+      Reset All / 全部重設
+    </button>
+  </div>
+
+  <!-- Help -->
+  <div class="section">
+    <div class="section-header">Help / 說明</div>
+    <p class="help-text">
+      Click layer to select / 點擊圖層選取<br>
+      Drag to move / 拖曳移動<br>
+      Double-click text to edit / 雙擊文字編輯<br>
+      <span class="key">Del</span> to remove layer / 刪除圖層<br>
+      <span class="key">Export PNG</span> for flat image / 匯出平面圖片<br>
+      <span class="key">Export ZIP</span> for layered files / 匯出分層檔案<br>
+      <span class="key">Export .html</span> to save &amp; reopen / 儲存並重新開啟
+    </p>
+  </div>
+</div>
+
+<!-- Main Canvas -->
+<div class="main" id="mainArea">
+  <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+    <div class="icon">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity="0.3"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+    </div>
+    <p>Drop or click to upload an image / 拖放或點擊上傳圖片</p>
+    <p class="hint">JPG / PNG / WebP / GIF</p>
+  </div>
+  <div class="canvas-container" id="canvasContainer" style="display:none">
+    <img class="canvas-bg" id="canvasBg" alt="background" draggable="false">
+    <div class="size-display" id="sizeDisplay"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  let selectedEl = null;
+  let layerCounter = 0;
+  let canvasWidth = 0;
+  let canvasHeight = 0;
+  let originalImageDataUrl = null;
+  let projectMeta = { layers: [] };
+
+  // ─── Image Loading ───
+
+  function loadImage(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        canvasWidth = img.width;
+        canvasHeight = img.height;
+        originalImageDataUrl = e.target.result;
+        document.getElementById('canvasBg').src = e.target.result;
+        document.getElementById('canvasContainer').style.display = 'block';
+        document.getElementById('uploadZone').style.display = 'none';
+        document.getElementById('sizeDisplay').textContent = canvasWidth + ' \u00d7 ' + canvasHeight + ' px';
+        projectMeta = { layers: [], width: canvasWidth, height: canvasHeight };
+        showToast('Image loaded. Add text or shape layers. / 圖片已載入，可新增文字或形狀圖層。');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function loadFromDataUrl(dataUrl, w, h) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = function() {
+        canvasWidth = w || img.width;
+        canvasHeight = h || img.height;
+        originalImageDataUrl = dataUrl;
+        document.getElementById('canvasBg').src = dataUrl;
+        document.getElementById('canvasContainer').style.display = 'block';
+        document.getElementById('uploadZone').style.display = 'none';
+        document.getElementById('sizeDisplay').textContent = canvasWidth + ' \u00d7 ' + canvasHeight + ' px';
+        resolve();
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  // ─── Layer Management ───
+
+  function addTextLayer(text, style) {
+    if (!canvasWidth) { showToast('Upload an image first / 請先上傳圖片'); return; }
+
+    layerCounter++;
+    const el = document.createElement('div');
+    el.className = 'editable-layer text-layer';
+    el.contentEditable = true;
+    el.dataset.layerType = 'text';
+    el.dataset.layerId = layerCounter;
+
+    const s = style || {};
+    el.style.cssText = [
+      'left:' + (s.left || canvasWidth/2 - 100) + 'px',
+      'top:' + (s.top || canvasHeight/2 - 20) + 'px',
+      'font-size:' + (s.fontSize || 32) + 'px',
+      'color:' + (s.color || '#e6e6e6'),
+      'font-family:' + (s.fontFamily || "'Inter','SF Pro Display','PingFang TC','Noto Sans TC',sans-serif"),
+      'font-weight:' + (s.fontWeight || '600'),
+      'white-space:nowrap',
+      'z-index:' + (10 + layerCounter),
+      'text-shadow: 1px 1px 3px rgba(0,0,0,0.6)'
+    ].join(';');
+    el.textContent = text || 'Edit me / 編輯我';
+    setupLayerEvents(el);
+    document.getElementById('canvasContainer').appendChild(el);
+    selectLayer(el);
+    showToast('Text layer added / 已新增文字圖層');
+  }
+
+  function addShapeLayer(style) {
+    if (!canvasWidth) { showToast('Upload an image first / 請先上傳圖片'); return; }
+
+    layerCounter++;
+    const el = document.createElement('div');
+    el.className = 'editable-layer';
+    el.contentEditable = false;
+    el.dataset.layerType = 'shape';
+    el.dataset.layerId = layerCounter;
+
+    const s = style || {};
+    el.style.cssText = [
+      'left:' + (s.left || canvasWidth/2 - 75) + 'px',
+      'top:' + (s.top || canvasHeight/2 - 25) + 'px',
+      'width:' + (s.width || 150) + 'px',
+      'height:' + (s.height || 50) + 'px',
+      'background:' + (s.background || 'rgba(59,130,246,0.8)'),
+      'border-radius:' + (s.borderRadius || 8) + 'px',
+      'z-index:' + (10 + layerCounter)
+    ].join(';');
+    setupLayerEvents(el);
+    document.getElementById('canvasContainer').appendChild(el);
+    selectLayer(el);
+    showToast('Shape layer added / 已新增形狀圖層');
+  }
+
+  function setupLayerEvents(el) {
+    el.addEventListener('mousedown', function(e) {
+      if (el.contentEditable === 'true' && e.target === el && el === selectedEl) return;
+      selectLayer(el);
+    });
+
+    let isDragging = false;
+    let startX, startY, startLeft, startTop;
+
+    el.addEventListener('mousedown', function(e) {
+      if (el.contentEditable === 'true' && document.activeElement === el) return;
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      startLeft = parseInt(el.style.left) || 0;
+      startTop = parseInt(el.style.top) || 0;
+      el.style.cursor = 'grabbing';
+      e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', function(e) {
+      if (!isDragging) return;
+      el.style.left = (startLeft + e.clientX - startX) + 'px';
+      el.style.top = (startTop + e.clientY - startY) + 'px';
+    });
+
+    document.addEventListener('mouseup', function() {
+      if (isDragging) {
+        isDragging = false;
+        el.style.cursor = el.contentEditable === 'true' ? 'text' : 'move';
+      }
+    });
+  }
+
+  function selectLayer(el) {
+    deselectAll();
+    selectedEl = el;
+    el.classList.add('selected');
+
+    const controls = document.getElementById('elementControls');
+    controls.style.display = 'block';
+
+    const layerType = el.dataset.layerType;
+    document.getElementById('textControls').style.display = layerType === 'text' ? 'block' : 'none';
+    document.getElementById('shapeControls').style.display = layerType === 'shape' ? 'block' : 'none';
+
+    if (layerType === 'text') {
+      document.getElementById('textContent').value = el.textContent;
+      document.getElementById('fontSize').value = parseInt(el.style.fontSize) || 32;
+      document.getElementById('fontSizeVal').textContent = (parseInt(el.style.fontSize) || 32) + 'px';
+      document.getElementById('textColor').value = rgbToHex(el.style.color || '#e6e6e6');
+      document.getElementById('fontWeight').value = el.style.fontWeight || '600';
+    } else if (layerType === 'shape') {
+      const bg = el.style.background || 'rgba(59,130,246,0.8)';
+      document.getElementById('shapeColor').value = extractHexFromRgba(bg);
+      document.getElementById('shapeOpacity').value = extractAlphaFromRgba(bg);
+      document.getElementById('shapeOpacityVal').textContent = extractAlphaFromRgba(bg) + '%';
+    }
+  }
+
+  function deselectAll() {
+    document.querySelectorAll('.editable-layer.selected').forEach(el => el.classList.remove('selected'));
+    selectedEl = null;
+    document.getElementById('elementControls').style.display = 'none';
+  }
+
+  // ─── Style Updates ───
+
+  function updateSelectedText() {
+    if (!selectedEl || selectedEl.dataset.layerType !== 'text') return;
+    selectedEl.textContent = document.getElementById('textContent').value || ' ';
+  }
+
+  function updateSelectedStyle() {
+    if (!selectedEl) return;
+    const layerType = selectedEl.dataset.layerType;
+
+    if (layerType === 'text') {
+      const fs = document.getElementById('fontSize').value;
+      selectedEl.style.fontSize = fs + 'px';
+      selectedEl.style.color = document.getElementById('textColor').value;
+      selectedEl.style.fontFamily = document.getElementById('fontFamily').value;
+      selectedEl.style.fontWeight = document.getElementById('fontWeight').value;
+    } else if (layerType === 'shape') {
+      const color = document.getElementById('shapeColor').value;
+      const opacity = document.getElementById('shapeOpacity').value;
+      selectedEl.style.background = hexToRgba(color, opacity / 100);
+    }
+  }
+
+  // ─── Layer Order ───
+
+  function moveLayer(direction) {
+    if (!selectedEl) return;
+    const currentZ = parseInt(selectedEl.style.zIndex) || 10;
+    selectedEl.style.zIndex = direction === 'up' ? currentZ + 1 : Math.max(1, currentZ - 1);
+  }
+
+  function deleteSelected() {
+    if (!selectedEl) return;
+    selectedEl.remove();
+    selectedEl = null;
+    document.getElementById('elementControls').style.display = 'none';
+    showToast('Layer deleted / 圖層已刪除');
+  }
+
+  // ─── Canvas rendering helpers ───
+
+  function getSortedLayers() {
+    const layers = document.querySelectorAll('.editable-layer');
+    return Array.from(layers).sort((a, b) =>
+      (parseInt(a.style.zIndex) || 0) - (parseInt(b.style.zIndex) || 0)
+    );
+  }
+
+  function renderToCanvas(targetCanvas) {
+    const bgImg = document.getElementById('canvasBg');
+    const ctx = targetCanvas.getContext('2d');
+    ctx.drawImage(bgImg, 0, 0, canvasWidth, canvasHeight);
+
+    getSortedLayers().forEach(el => {
+      const left = parseInt(el.style.left) || 0;
+      const top = parseInt(el.style.top) || 0;
+      const layerType = el.dataset.layerType;
+
+      if (layerType === 'text') {
+        const fontSize = parseInt(el.style.fontSize) || 32;
+        const fontFamily = el.style.fontFamily || 'sans-serif';
+        const fontWeight = el.style.fontWeight || '600';
+        const color = el.style.color || '#e6e6e6';
+        const text = el.textContent || '';
+
+        ctx.save();
+        ctx.font = fontWeight + ' ' + fontSize + 'px ' + fontFamily;
+        ctx.fillStyle = color;
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetX = 1;
+        ctx.shadowOffsetY = 1;
+        ctx.fillText(text, left, top + fontSize * 0.8);
+        ctx.restore();
+      } else if (layerType === 'shape') {
+        const width = parseInt(el.style.width) || 100;
+        const height = parseInt(el.style.height) || 50;
+        const bg = el.style.background || 'rgba(59,130,246,0.8)';
+        const borderRadius = parseInt(el.style.borderRadius) || 0;
+
+        ctx.save();
+        ctx.fillStyle = bg;
+        if (borderRadius > 0) {
+          roundRect(ctx, left, top, width, height, borderRadius);
+        } else {
+          ctx.fillRect(left, top, width, height);
+        }
+        ctx.restore();
+      }
+    });
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // ─── Export: Flat PNG ───
+
+  function exportImage() {
+    if (!canvasWidth) { showToast('Upload an image first / 請先上傳圖片'); return; }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+    renderToCanvas(canvas);
+
+    canvas.toBlob(function(blob) {
+      downloadBlob(blob, 'edited-image.png');
+      showToast('PNG exported / PNG 已匯出');
+    }, 'image/png');
+  }
+
+  // ─── Export: Layered ZIP ───
+
+  async function exportLayered() {
+    if (!canvasWidth) { showToast('Upload an image first / 請先上傳圖片'); return; }
+
+    showToast('Building layered package... / 正在建立分層檔案...');
+
+    const layers = getSortedLayers();
+    const files = [];
+
+    // 1. Background
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = canvasWidth;
+    bgCanvas.height = canvasHeight;
+    bgCanvas.getContext('2d').drawImage(document.getElementById('canvasBg'), 0, 0);
+    const bgBlob = await canvasToBlob(bgCanvas);
+    files.push({ name: 'background.png', blob: bgBlob });
+
+    // 2. Each layer as transparent PNG
+    const layerMeta = [];
+    for (let i = 0; i < layers.length; i++) {
+      const el = layers[i];
+      const layerCanvas = document.createElement('canvas');
+      layerCanvas.width = canvasWidth;
+      layerCanvas.height = canvasHeight;
+      const ctx = layerCanvas.getContext('2d');
+
+      const left = parseInt(el.style.left) || 0;
+      const top = parseInt(el.style.top) || 0;
+      const layerType = el.dataset.layerType;
+      const zIndex = parseInt(el.style.zIndex) || 10;
+
+      const meta = {
+        type: layerType,
+        id: el.dataset.layerId,
+        zIndex: zIndex,
+        left: left,
+        top: top
+      };
+
+      if (layerType === 'text') {
+        const fontSize = parseInt(el.style.fontSize) || 32;
+        const fontFamily = el.style.fontFamily || 'sans-serif';
+        const fontWeight = el.style.fontWeight || '600';
+        const color = el.style.color || '#e6e6e6';
+        const text = el.textContent || '';
+
+        ctx.font = fontWeight + ' ' + fontSize + 'px ' + fontFamily;
+        ctx.fillStyle = color;
+        ctx.fillText(text, left, top + fontSize * 0.8);
+
+        Object.assign(meta, { text, fontSize, fontFamily, fontWeight, color });
+      } else if (layerType === 'shape') {
+        const width = parseInt(el.style.width) || 100;
+        const height = parseInt(el.style.height) || 50;
+        const bg = el.style.background || 'rgba(59,130,246,0.8)';
+        const borderRadius = parseInt(el.style.borderRadius) || 0;
+
+        ctx.fillStyle = bg;
+        if (borderRadius > 0) {
+          roundRect(ctx, left, top, width, height, borderRadius);
+        } else {
+          ctx.fillRect(left, top, width, height);
+        }
+
+        Object.assign(meta, { width, height, background: bg, borderRadius });
+      }
+
+      layerMeta.push(meta);
+      const layerBlob = await canvasToBlob(layerCanvas);
+      files.push({ name: 'layer-' + String(i + 1).padStart(2,'0') + '-' + layerType + '.png', blob: layerBlob });
+    }
+
+    // 3. info.json
+    const info = {
+      canvas: { width: canvasWidth, height: canvasHeight },
+      background: 'background.png',
+      layers: layerMeta
+    };
+    files.push({ name: 'info.json', blob: new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' }) });
+
+    // 4. project.html (save state)
+    const projectHtml = buildProjectHtml();
+    files.push({ name: 'project.html', blob: new Blob([projectHtml], { type: 'text/html' }) });
+
+    // Build ZIP
+    const zipBlob = await buildZip(files);
+    downloadBlob(zipBlob, 'layered-export.zip');
+    showToast('Layered ZIP exported (' + files.length + ' files) / 分層 ZIP 已匯出（' + files.length + ' 個檔案）');
+  }
+
+  // ─── Export: Project .html (reopenable) ───
+
+  function exportProject() {
+    if (!canvasWidth) { showToast('Upload an image first / 請先上傳圖片'); return; }
+    const html = buildProjectHtml();
+    downloadBlob(new Blob([html], { type: 'text/html' }), 'image-project.html');
+    showToast('Project saved. Reopen in browser to continue editing. / 專案已儲存，瀏覽器重新開啟即可繼續編輯。');
+  }
+
+  function buildProjectHtml() {
+    const layers = getSortedLayers();
+    const layerData = layers.map(el => {
+      const d = {
+        type: el.dataset.layerType,
+        left: parseInt(el.style.left) || 0,
+        top: parseInt(el.style.top) || 0,
+        zIndex: parseInt(el.style.zIndex) || 10
+      };
+      if (el.dataset.layerType === 'text') {
+        d.text = el.textContent || '';
+        d.fontSize = parseInt(el.style.fontSize) || 32;
+        d.color = el.style.color || '#e6e6e6';
+        d.fontFamily = el.style.fontFamily || "'Inter','SF Pro Display','PingFang TC','Noto Sans TC',sans-serif";
+        d.fontWeight = el.style.fontWeight || '600';
+      } else {
+        d.width = parseInt(el.style.width) || 150;
+        d.height = parseInt(el.style.height) || 50;
+        d.background = el.style.background || 'rgba(59,130,246,0.8)';
+        d.borderRadius = parseInt(el.style.borderRadius) || 0;
+      }
+      return d;
+    });
+
+    return [
+      '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>Image Project</title></head><body>',
+      '<script>',
+      'window.__PROJECT__ = ' + JSON.stringify({
+        width: canvasWidth,
+        height: canvasHeight,
+        image: originalImageDataUrl,
+        layers: layerData
+      }) + ';',
+      '</' + 'script>',
+      '<p style="color:#888;font-family:sans-serif;text-align:center;margin-top:40vh">',
+      'Open this file in the Image Editor to continue editing.<br>',
+      '<small>Drag &amp; drop this file onto editor.html, or use File &gt; Open.</small></p>',
+      '</body></html>'
+    ].join('\n');
+  }
+
+  // ─── ZIP Builder (pure JS, no library needed) ───
+
+  async function buildZip(files) {
+    const encoder = new TextEncoder();
+    const parts = [];
+    const centralDir = [];
+    let offset = 0;
+
+    for (const file of files) {
+      const nameBytes = encoder.encode(file.name);
+      const data = new Uint8Array(await file.blob.arrayBuffer());
+      const crc = crc32(data);
+
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      const view = new DataView(localHeader.buffer);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(4, 20, true);
+      view.setUint16(6, 0, true);
+      view.setUint16(8, 0, true);
+      view.setUint32(10, dosDateTime(), true);
+      view.setUint32(14, crc, true);
+      view.setUint32(18, data.length, true);
+      view.setUint32(22, data.length, true);
+      view.setUint16(26, nameBytes.length, true);
+      view.setUint16(28, 0, true);
+      localHeader.set(nameBytes, 30);
+
+      parts.push(localHeader);
+      parts.push(data);
+
+      const cdEntry = new Uint8Array(46 + nameBytes.length);
+      const cdView = new DataView(cdEntry.buffer);
+      cdView.setUint32(0, 0x02014b50, true);
+      cdView.setUint16(4, 20, true);
+      cdView.setUint16(6, 20, true);
+      cdView.setUint16(8, 0, true);
+      cdView.setUint16(10, 0, true);
+      cdView.setUint32(12, dosDateTime(), true);
+      cdView.setUint32(16, crc, true);
+      cdView.setUint32(20, data.length, true);
+      cdView.setUint32(24, data.length, true);
+      cdView.setUint16(28, nameBytes.length, true);
+      cdView.setUint16(30, 0, true);
+      cdView.setUint16(32, 0, true);
+      cdView.setUint16(34, 0, true);
+      cdView.setUint32(36, 0, true);
+      cdView.setUint32(40, 0, true);
+      cdView.setUint32(42, offset, true);
+      cdEntry.set(nameBytes, 46);
+
+      centralDir.push(cdEntry);
+      offset += localHeader.length + data.length;
+    }
+
+    const cdBytes = concatUint8Arrays(centralDir);
+    const cdOffset = offset;
+
+    const eocd = new Uint8Array(22);
+    const eocdView = new DataView(eocd.buffer);
+    eocdView.setUint32(0, 0x06054b50, true);
+    eocdView.setUint16(4, 0, true);
+    eocdView.setUint16(6, 0, true);
+    eocdView.setUint16(8, files.length, true);
+    eocdView.setUint16(10, files.length, true);
+    eocdView.setUint32(12, cdBytes.length, true);
+    eocdView.setUint32(16, cdOffset, true);
+    eocdView.setUint16(20, 0, true);
+
+    return new Blob([...parts, cdBytes, eocd], { type: 'application/zip' });
+  }
+
+  function crc32(data) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < data.length; i++) {
+      crc ^= data[i];
+      for (let j = 0; j < 8; j++) {
+        crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+      }
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function dosDateTime() {
+    const d = new Date();
+    return ((d.getFullYear() - 1980) << 25) | ((d.getMonth() + 1) << 21) | (d.getDate() << 16) |
+           (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  }
+
+  function concatUint8Arrays(arrays) {
+    const total = arrays.reduce((s, a) => s + a.length, 0);
+    const result = new Uint8Array(total);
+    let offset = 0;
+    for (const a of arrays) {
+      result.set(a, offset);
+      offset += a.length;
+    }
+    return result;
+  }
+
+  // ─── Utilities ───
+
+  function canvasToBlob(canvas) {
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function rgbToHex(rgb) {
+    const match = String(rgb).match(/\d+/g);
+    if (!match || match.length < 3) return '#e6e6e6';
+    return '#' + match.slice(0,3).map(x =>
+      parseInt(x).toString(16).padStart(2,'0')
+    ).join('');
+  }
+
+  function hexToRgba(hex, alpha) {
+    const r = parseInt(hex.slice(1,3), 16);
+    const g = parseInt(hex.slice(3,5), 16);
+    const b = parseInt(hex.slice(5,7), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+
+  function extractHexFromRgba(rgba) {
+    const match = String(rgba).match(/\d+/g);
+    if (!match || match.length < 3) return '#3b82f6';
+    return '#' + match.slice(0,3).map(x =>
+      parseInt(x).toString(16).padStart(2,'0')
+    ).join('');
+  }
+
+  function extractAlphaFromRgba(rgba) {
+    const match = String(rgba).match(/[\d.]+/g);
+    if (!match || match.length < 4) return 80;
+    return Math.round(parseFloat(match[3]) * 100);
+  }
+
+  function resetAll() {
+    document.querySelectorAll('.editable-layer').forEach(el => el.remove());
+    document.getElementById('canvasContainer').style.display = 'none';
+    document.getElementById('uploadZone').style.display = 'block';
+    document.getElementById('elementControls').style.display = 'none';
+    selectedEl = null;
+    layerCounter = 0;
+    canvasWidth = 0;
+    canvasHeight = 0;
+    originalImageDataUrl = null;
+    projectMeta = { layers: [] };
+    document.getElementById('fileInput').value = '';
+    showToast('Reset / 已重設');
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  // Click on canvas background to deselect
+  document.getElementById('canvasContainer').addEventListener('click', function(e) {
+    if (e.target === this || e.target.id === 'canvasBg') deselectAll();
+  });
+
+  // Keyboard: Delete to remove layer
+  document.addEventListener('keydown', function(e) {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selectedEl && document.activeElement === document.body) {
+      deleteSelected();
+    }
+  });
+
+  // Drag & drop support
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', function(e) {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      document.getElementById('fileInput').files = dt.files;
+      loadImage({ target: { files: dt.files } });
+    }
+  });
+</script>
+
+</body>
+</html>
